@@ -20,13 +20,14 @@ import {
 
 import { useThemeColor } from '../../hooks/useThemeColor';
 import { bookService } from '../../services/bookService';
+import { BookSortBy, BookSortOrder } from '../../utils/sortBooks';
 
 export interface FilterOptions {
   genre?: string;
   year?: number | null;
   availability?: 'all' | 'available' | 'unavailable';
-  sortBy?: 'title' | 'author' | 'year' | 'popularity';
-  sortOrder?: 'asc' | 'desc';
+  sortBy?: BookSortBy;
+  sortOrder?: BookSortOrder;
 }
 
 interface FilterModalProps {

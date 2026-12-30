@@ -54,17 +54,19 @@ export const getAllBooksService = async (
   const validSortBy = ['title', 'author', 'publishYear'];
   const validSortOrder = ['asc', 'desc'];
 
-  if (
-    typeof sortBy === 'string' &&
-    validSortBy.includes(sortBy.toLowerCase())
-  ) {
-    const column = sortBy;
+  const column =
+    typeof sortBy === 'string'
+      ? validSortBy.find((key) => key.toLowerCase() === sortBy.toLowerCase())
+      : undefined;
+
+  if (column) {
     const order =
       typeof sortOrder === 'string' &&
       validSortOrder.includes(sortOrder.toLowerCase())
         ? sortOrder.toUpperCase()
         : 'ASC';
-    orderByClause = `ORDER BY ${column} ${order}`;
+    const nulls = column === 'publishYear' ? ' NULLS LAST' : '';
+    orderByClause = `ORDER BY ${column} ${order}${nulls}`;
   }
 
   const booksQuery = `SELECT * FROM books ${whereClause} ${orderByClause}`;
