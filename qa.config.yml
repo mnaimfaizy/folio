@@ -1,0 +1,35 @@
+# Settings for Agent-kit's qa-plan and manual-qa skills.
+# Never put a password, a token or the production API here.
+
+working_dir: tmp/qa
+
+plan:
+  base_ref: origin/main
+  suites:
+    - name: web
+      # vitest itself: `nx test web` passes and then may never exit.
+      command: '{ [ ! -s "$HOME/.nvm/nvm.sh" ] || { . "$HOME/.nvm/nvm.sh" && nvm use; }; } && yarn install --frozen-lockfile && cd apps/web && ../../node_modules/.bin/vitest run --config vite.config.test.ts'
+      surfaces: ['apps/web/**']
+  publish:
+    - { default: true, to: working-copy }
+  tracker: none
+
+run:
+  target: stack
+  surface: web
+  stack:
+    # Starts only the web app, and fails when the run gives it no API address. It switches
+    # to the Node version in .nvmrc when nvm is there: yarn refuses any other.
+    # Vite runs without nx, whose server outlives the process that started it.
+    up: '{ [ ! -s "$HOME/.nvm/nvm.sh" ] || { . "$HOME/.nvm/nvm.sh" && nvm use; }; } && yarn install --frozen-lockfile && export VITE_API_URL="${QA_API_URL:?QA_API_URL is not set}" && mkdir -p tmp && echo $$ > tmp/qa-web.pid && exec node_modules/.bin/vite apps/web --config apps/web/vite.config.ts --host localhost --port 4200 --strictPort'
+    down: '[ ! -f tmp/qa-web.pid ] || { kill "$(cat tmp/qa-web.pid)"; rm tmp/qa-web.pid; }'
+    address: http://localhost:4200
+    # A candidate only: the person types the host for each run. Until a staging API is
+    # deployed, this name points at a local API through an entry in /etc/hosts.
+    shared_api: http://folio-api.staging.mnfprofile.com:3000
+  accounts:
+    roles:
+      - id: member
+        purpose: 'an ordinary member'
+      - id: admin
+        purpose: 'an administrator'
