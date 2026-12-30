@@ -73,7 +73,7 @@ export function BookDetailsComponent() {
             {error || "The book you're looking for couldn't be found."}
           </p>
           <Button asChild size="lg">
-            <Link to="/my-books">Return to Books Catalog</Link>
+            <Link to="/books">Return to Books Catalog</Link>
           </Button>
         </div>
       </div>

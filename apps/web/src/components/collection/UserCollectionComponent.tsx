@@ -73,7 +73,7 @@ export function UserCollectionComponent() {
           Browse the book catalog and add books to your collection.
         </p>
         <Button asChild className="mt-6">
-          <Link to="/my-books">
+          <Link to="/books">
             <BookOpen className="h-4 w-4 mr-2" />
             Browse Books
           </Link>
