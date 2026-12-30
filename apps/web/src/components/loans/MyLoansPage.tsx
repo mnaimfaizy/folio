@@ -92,9 +92,9 @@ export function MyLoansPage() {
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div className="flex items-center gap-2">
           <Button variant="ghost" size="sm" asChild>
-            <Link to="/my-books">
+            <Link to="/my-collection">
               <ArrowLeft className="h-4 w-4 mr-1" />
-              Back to My Books
+              Back to My Collection
             </Link>
           </Button>
           <h1 className="text-3xl font-bold">My Loans</h1>

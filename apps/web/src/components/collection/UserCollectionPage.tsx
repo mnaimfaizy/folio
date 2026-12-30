@@ -32,7 +32,7 @@ export function UserCollectionPage() {
             Refresh
           </Button>
           <Button variant="outline" asChild>
-            <Link to="/my-books/search">
+            <Link to="/books">
               <Search className="h-4 w-4 mr-2" />
               Search Books
             </Link>
