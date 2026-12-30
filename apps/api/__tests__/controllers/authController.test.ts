@@ -219,46 +219,46 @@ describe('Auth Controller', () => {
       });
     });
 
-    it('should validate and handle custom role if provided', async () => {
-      req.body = {
-        name: 'Admin User',
-        email: 'admin@example.com',
-        password: 'Password123!',
-        role: UserRole.ADMIN,
-      };
+    it.each([UserRole.ADMIN, 'INVALID_ROLE'])(
+      'should create an ordinary user when the request asks for role %s',
+      async (role) => {
+        req.body = {
+          name: 'Test User',
+          email: 'test@example.com',
+          password: 'Password123!',
+          role,
+        };
+        mockDb.get = jest.fn().mockResolvedValue(null);
+        const run = jest.fn().mockResolvedValue({ lastID: 1 });
+        mockDb.run = run;
 
-      // Mock database responses for success
-      mockDb.get = jest.fn().mockResolvedValue(null);
-      mockDb.run = jest
-        .fn()
-        .mockResolvedValueOnce({})
-        .mockResolvedValueOnce({ lastID: 1 })
-        .mockResolvedValueOnce({});
+        await register(req as Request, res as Response);
 
-      await register(req as Request, res as Response);
+        const insert = run.mock.calls.find(([sql]) =>
+          sql.startsWith('INSERT INTO users'),
+        );
+        expect(insert[1]).toContain(UserRole.USER);
+        expect(insert[1]).not.toContain(role);
+        expect(res.status).toHaveBeenCalledWith(201);
+      },
+    );
 
-      // Verify role was passed correctly
-      expect(mockDb.run).toHaveBeenCalledWith(
-        expect.any(String),
-        expect.arrayContaining([UserRole.ADMIN]),
-      );
-    });
-
-    it('should return 400 if invalid role is provided', async () => {
+    it('should answer without waiting for the verification email', async () => {
       req.body = {
         name: 'Test User',
         email: 'test@example.com',
         password: 'Password123!',
-        role: 'INVALID_ROLE',
       };
+      mockDb.get = jest.fn().mockResolvedValue(null);
+      mockDb.run = jest.fn().mockResolvedValue({ lastID: 1 });
+      (emailService.sendVerificationEmail as jest.Mock).mockReturnValueOnce(
+        new Promise(() => undefined),
+      );
 
       await register(req as Request, res as Response);
 
-      expect(res.status).toHaveBeenCalledWith(400);
-      expect(res.json).toHaveBeenCalledWith({
-        message: 'Invalid role specified',
-      });
-    });
+      expect(res.status).toHaveBeenCalledWith(201);
+    }, 1000);
 
     it('should handle database errors during registration', async () => {
       req.body = {
@@ -868,6 +868,21 @@ describe('Auth Controller', () => {
       jest.useRealTimers();
     });
 
+    it('should return 503 when the verification email could not be sent', async () => {
+      req.body = { email: 'test@example.com' };
+      mockDb.get = jest
+        .fn()
+        .mockResolvedValue({ id: 1, email_verified: false });
+      mockDb.run = jest.fn().mockResolvedValue({});
+      (emailService.sendVerificationEmail as jest.Mock).mockResolvedValueOnce(
+        false,
+      );
+
+      await resendVerification(req as Request, res as Response);
+
+      expect(res.status).toHaveBeenCalledWith(503);
+    });
+
     it('should return 404 if user is not found', async () => {
       const email = 'nonexistent@example.com';
       req.body = { email };
@@ -1123,6 +1138,27 @@ describe('Auth Controller', () => {
       });
     });
 
+    it('should email the reset token, without waiting for it to be sent', async () => {
+      req.body = { email: 'user@example.com' };
+      mockDb.get = jest
+        .fn()
+        .mockResolvedValue({ id: 1, email: 'user@example.com' });
+      mockDb.run = jest.fn().mockResolvedValue({});
+      (helpers.generateResetToken as jest.Mock).mockReturnValue('reset-token');
+      (helpers.calculateExpiryTime as jest.Mock).mockReturnValue(new Date());
+      (emailService.sendPasswordResetEmail as jest.Mock).mockReturnValueOnce(
+        new Promise(() => undefined),
+      );
+
+      await requestPasswordReset(req as Request, res as Response);
+
+      expect(emailService.sendPasswordResetEmail).toHaveBeenCalledWith(
+        'user@example.com',
+        'reset-token',
+      );
+      expect(res.status).toHaveBeenCalledWith(200);
+    }, 1000);
+
     it("should return generic success even if user doesn't exist (for security)", async () => {
       const email = 'nonexistent@example.com';
       req.body = { email };
@@ -1132,6 +1168,7 @@ describe('Auth Controller', () => {
 
       await requestPasswordReset(req as Request, res as Response);
 
+      expect(emailService.sendPasswordResetEmail).not.toHaveBeenCalled();
       expect(mockDb.run).toHaveBeenCalledWith('ROLLBACK');
       expect(res.status).toHaveBeenCalledWith(200);
       expect(res.json).toHaveBeenCalledWith({

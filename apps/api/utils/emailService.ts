@@ -8,15 +8,31 @@ interface EmailOptions {
   html: string;
 }
 
+const SEND_TIMEOUT_MS = 5000;
+
+// Port 465 speaks TLS from the first byte; 25 and 587 start in plain text and
+// upgrade with STARTTLS. A mismatch leaves the connection hanging.
+const usesImplicitTls = (port: number, secureSetting: boolean): boolean => {
+  if (port === 465) return true;
+  if (port === 25 || port === 587) return false;
+  return secureSetting;
+};
+
 export class EmailService {
   private transporter: nodemailer.Transporter;
 
   constructor() {
     // Create transporter using SMTP configuration
+    const port = config.email.port || 1025;
+
     this.transporter = nodemailer.createTransport({
       host: config.email.host || 'mailhog',
-      port: config.email.port || 1025,
-      secure: false,
+      port,
+      secure: usesImplicitTls(port, config.email.secure),
+      dnsTimeout: SEND_TIMEOUT_MS,
+      connectionTimeout: SEND_TIMEOUT_MS,
+      greetingTimeout: SEND_TIMEOUT_MS,
+      socketTimeout: SEND_TIMEOUT_MS * 2,
       // Only include auth if credentials are provided and not empty
       ...(config.email.user &&
         config.email.user !== '' && {
@@ -66,6 +82,33 @@ export class EmailService {
     return this.sendEmail({
       to: email,
       subject: 'Email Verification - Library API',
+      html,
+    });
+  }
+
+  async sendPasswordResetEmail(email: string, token: string): Promise<boolean> {
+    const resetUrl = `${config.frontendUrl}/set-new-password?token=${token}`;
+
+    const html = `
+      <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; border: 1px solid #e4e4e4; border-radius: 5px;">
+        <h2 style="color: #333; text-align: center;">Reset Your Password</h2>
+        <p>We received a request to reset the password for your account. Click the button below to choose a new one:</p>
+        <div style="text-align: center; margin: 30px 0;">
+          <a href="${resetUrl}" style="background-color: #4CAF50; color: white; padding: 12px 20px; text-decoration: none; border-radius: 4px; font-weight: bold;">Reset Password</a>
+        </div>
+        <p>If the button doesn't work, you can also copy and paste the following link into your browser:</p>
+        <p style="word-break: break-all; font-size: 14px; color: #666;">${resetUrl}</p>
+        <p>This link can be used once and expires after a short time.</p>
+        <p>If you didn't ask to reset your password, please ignore this email. Your password stays the same.</p>
+        <div style="margin-top: 30px; padding-top: 20px; border-top: 1px solid #e4e4e4; font-size: 12px; color: #777; text-align: center;">
+          <p>© ${new Date().getFullYear()} Library API. All rights reserved.</p>
+        </div>
+      </div>
+    `;
+
+    return this.sendEmail({
+      to: email,
+      subject: 'Password Reset - Library API',
       html,
     });
   }
