@@ -33,7 +33,7 @@ const getTokenFamily = (): string => crypto.randomUUID();
 export const register = async (req: Request, res: Response): Promise<void> => {
   let db;
   try {
-    const { name, email, password, role } = req.body;
+    const { name, email, password } = req.body;
     const normalizedEmail =
       typeof email === 'string' ? email.trim().toLowerCase() : '';
 
@@ -56,18 +56,6 @@ export const register = async (req: Request, res: Response): Promise<void> => {
           'Password must be at least 8 characters and include uppercase, lowercase, number, and special character',
       });
       return;
-    }
-
-    // Set default role if not provided or validate if provided
-    let userRole = UserRole.USER;
-    if (role) {
-      // Only allow role to be set to predefined roles
-      if (Object.values(UserRole).includes(role as UserRole)) {
-        userRole = role;
-      } else {
-        res.status(400).json({ message: 'Invalid role specified' });
-        return;
-      }
     }
 
     // Connect to database
@@ -106,7 +94,7 @@ export const register = async (req: Request, res: Response): Promise<void> => {
           false,
           verificationToken,
           verificationTokenExpires.toISOString(),
-          userRole,
+          UserRole.USER, // Public endpoint: never take the role from the request
           0,
         ],
       );
@@ -115,8 +103,9 @@ export const register = async (req: Request, res: Response): Promise<void> => {
       await db.run('COMMIT');
 
       if (result.lastID) {
-        // Send verification email
-        await emailService.sendVerificationEmail(
+        // Not awaited: the account exists, so a slow mail server must not turn
+        // this into an error. The user can ask for the email again.
+        void emailService.sendVerificationEmail(
           normalizedEmail,
           verificationToken,
         );
@@ -271,10 +260,18 @@ export const resendVerification = async (
     await db.run('COMMIT');
 
     // Send verification email
-    await emailService.sendVerificationEmail(
+    const sent = await emailService.sendVerificationEmail(
       normalizedEmail,
       verificationToken,
     );
+
+    if (!sent) {
+      res.status(503).json({
+        message:
+          'We could not send the verification email. Please try again later.',
+      });
+      return;
+    }
 
     res.status(200).json({ message: 'Verification email sent' });
   } catch (error: Error | unknown) {
@@ -714,6 +711,9 @@ export const requestPasswordReset = async (
 
     // Commit transaction
     await db.run('COMMIT');
+
+    // Not awaited: a slower answer would reveal that the account exists
+    void emailService.sendPasswordResetEmail(normalizedEmail, resetToken);
 
     res.status(200).json({
       message:

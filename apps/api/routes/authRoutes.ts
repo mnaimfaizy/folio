@@ -396,6 +396,8 @@ router.get(
  *         description: Too many authentication attempts
  *       500:
  *         description: Server error
+ *       503:
+ *         description: Verification email could not be sent
  */
 router.post(
   '/resend-verification',

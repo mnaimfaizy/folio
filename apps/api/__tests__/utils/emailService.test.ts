@@ -6,6 +6,7 @@ import { EmailService } from "../../utils/emailService";
 interface EmailConfig {
   host: string;
   port: number;
+  secure: boolean;
   user: string;
   password: string;
   from: string;
@@ -23,6 +24,7 @@ jest.mock("../../config/config", () => ({
   email: {
     host: "test-host",
     port: 587,
+    secure: false,
     user: "test-user",
     password: "test-password",
     from: "test@example.com",
@@ -43,11 +45,43 @@ describe("EmailService", () => {
   });
 
   describe("constructor", () => {
+    const timeouts = {
+      dnsTimeout: expect.any(Number),
+      connectionTimeout: expect.any(Number),
+      greetingTimeout: expect.any(Number),
+      socketTimeout: expect.any(Number),
+    };
+
+    it.each([
+      [465, false, true],
+      [465, true, true],
+      [587, true, false],
+      [587, false, false],
+      [25, true, false],
+      [2465, true, true],
+      [1025, false, false],
+    ])(
+      "port %i with SMTP_SECURE=%s connects with TLS from the start: %s",
+      (port, secure, expected) => {
+        const { email } = config as Config;
+        const original = { ...email };
+        Object.assign(email, { port, secure });
+
+        new EmailService();
+
+        expect(nodemailer.createTransport).toHaveBeenLastCalledWith(
+          expect.objectContaining({ port, secure: expected })
+        );
+        Object.assign(email, original);
+      }
+    );
+
     it("should create a transport with auth when credentials are provided", () => {
       expect(nodemailer.createTransport).toHaveBeenCalledWith({
         host: config.email.host,
         port: config.email.port,
         secure: false,
+        ...timeouts,
         auth: {
           user: config.email.user,
           pass: config.email.password,
@@ -67,6 +101,7 @@ describe("EmailService", () => {
         host: config.email.host,
         port: config.email.port,
         secure: false,
+        ...timeouts,
       });
 
       // Restore the original config
@@ -116,6 +151,27 @@ describe("EmailService", () => {
       expect(result).toBe(false);
 
       consoleSpy.mockRestore();
+    });
+  });
+
+  describe("sendPasswordResetEmail", () => {
+    it("should link to the page that sets a new password", async () => {
+      mockTransporter.sendMail.mockResolvedValue({});
+
+      const result = await emailService.sendPasswordResetEmail(
+        "user@example.com",
+        "reset-token"
+      );
+
+      expect(mockTransporter.sendMail).toHaveBeenCalledWith(
+        expect.objectContaining({
+          to: "user@example.com",
+          html: expect.stringContaining(
+            `${config.frontendUrl}/set-new-password?token=reset-token`
+          ),
+        })
+      );
+      expect(result).toBe(true);
     });
   });
 

@@ -28,14 +28,16 @@ Sourced from `apps/api/.env.example`. The API reads this file via `dotenv`.
 
 ### Email (SMTP)
 
-| Variable      | Example               | Description                     |
-| ------------- | --------------------- | ------------------------------- |
-| `SMTP_HOST`   | `localhost`           | SMTP server hostname            |
-| `SMTP_PORT`   | `1025`                | SMTP server port                |
-| `SMTP_USER`   | _(empty for Mailhog)_ | SMTP username                   |
-| `SMTP_PASS`   | _(empty for Mailhog)_ | SMTP password                   |
-| `SMTP_FROM`   | `noreply@folio.local` | From address for outgoing email |
-| `SMTP_SECURE` | `false`               | Use TLS (`true` in production)  |
+| Variable      | Example               | Description                        |
+| ------------- | --------------------- | ---------------------------------- |
+| `SMTP_HOST`   | `localhost`           | SMTP server hostname               |
+| `SMTP_PORT`   | `1025`                | SMTP server port                   |
+| `SMTP_USER`   | _(empty for Mailhog)_ | SMTP username                      |
+| `SMTP_PASS`   | _(empty for Mailhog)_ | SMTP password                      |
+| `EMAIL_FROM`  | `noreply@folio.local` | From address for outgoing email    |
+| `SMTP_SECURE` | `false`               | TLS from the first byte; see below |
+
+Port 465 always uses TLS from the first byte. Ports 25 and 587 always start in plain text and upgrade with STARTTLS when the server offers it. `SMTP_SECURE` decides for any other port. Set `FRONTEND_URL` too: the links in verification and password reset emails start with it.
 
 ### External book/author APIs
 
