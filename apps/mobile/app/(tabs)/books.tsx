@@ -35,6 +35,7 @@ import { useAuth } from '../../hooks/useAuth';
 import { useThemeColor } from '../../hooks/useThemeColor';
 import { bookService } from '../../services/bookService';
 import { Book } from '../../types/Book';
+import { sortBooks } from '../../utils/sortBooks';
 import { getToken } from '../../utils/storage';
 
 export default function BooksScreen() {
@@ -170,62 +171,29 @@ export default function BooksScreen() {
   };
 
   const applyFilters = (booksToFilter: Book[]) => {
-    return booksToFilter
-      .filter((book) => {
-        // Filter by genre
-        if (filters.genre && book.genre !== filters.genre) {
+    const filtered = booksToFilter.filter((book) => {
+      // Filter by genre
+      if (filters.genre && book.genre !== filters.genre) {
+        return false;
+      }
+
+      // Filter by year
+      if (filters.year !== undefined && filters.year !== null) {
+        if (
+          !book.publishYear ||
+          (filters.year < 2000 && book.publishYear >= 2000) ||
+          (filters.year >= 2000 && book.publishYear < filters.year)
+        ) {
           return false;
         }
+      }
 
-        // Filter by year
-        if (filters.year !== undefined && filters.year !== null) {
-          if (
-            !book.publishYear ||
-            (filters.year < 2000 && book.publishYear >= 2000) ||
-            (filters.year >= 2000 && book.publishYear < filters.year)
-          ) {
-            return false;
-          }
-        }
+      // More filters can be added here
 
-        // More filters can be added here
+      return true;
+    });
 
-        return true;
-      })
-      .sort((a, b) => {
-        // Apply sorting
-        if (filters.sortBy === 'title') {
-          return filters.sortOrder === 'asc'
-            ? a.title.localeCompare(b.title)
-            : b.title.localeCompare(a.title);
-        }
-
-        if (filters.sortBy === 'author') {
-          const authorA =
-            a.authors && a.authors.length > 0
-              ? a.authors[0].name
-              : a.author || '';
-
-          const authorB =
-            b.authors && b.authors.length > 0
-              ? b.authors[0].name
-              : b.author || '';
-
-          return filters.sortOrder === 'asc'
-            ? authorA.localeCompare(authorB)
-            : authorB.localeCompare(authorA);
-        }
-
-        if (filters.sortBy === 'year') {
-          const yearA = a.publishYear || 0;
-          const yearB = b.publishYear || 0;
-
-          return filters.sortOrder === 'asc' ? yearA - yearB : yearB - yearA;
-        }
-
-        // Default sorting by title
-        return a.title.localeCompare(b.title);
-      });
+    return sortBooks(filtered, filters.sortBy, filters.sortOrder);
   };
 
   const onRefresh = () => {
